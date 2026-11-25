@@ -3,6 +3,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.email_service.outlook.types.message import ItemBody
 from app.email_service.outlook.types.message import Message
+from app.email_service.outlook.types.message import Recipient
 from app.email_service.outlook.types.message_request import MessageRequest
 
 class DraftEmailAddress(BaseModel):
@@ -19,12 +20,21 @@ class DraftCreateRequest(BaseModel):
     ccRecipients: list[DraftRecipient] = []
     bccRecipients: list[DraftRecipient] = []
 
+class ReplyMessage(BaseModel):
+    subject: Optional[str] = None
+    body: Optional[ItemBody] = None
+    toRecipients: list[Recipient] = []
+
+class ReplyCreateRequest(BaseModel):
+    id: str
+    message: ReplyMessage
+
 class DraftRequest(MessageRequest):
     pass
 
 class DraftListRequest(BaseModel):
     top: int = 10
-    
+
 class Draft(Message):
     pass
 

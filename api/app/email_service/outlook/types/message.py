@@ -10,7 +10,7 @@ class Recipient(BaseModel):
     emailAddress: EmailAddress
 
 class ItemBody(BaseModel):
-    contentType: str  # "html" or "text"
+    contentType: str
     content: str
 
 class MessageHeader(BaseModel):
@@ -27,6 +27,7 @@ class Message(BaseModel):
     bodyPreview: Optional[str] = None
     body: Optional[ItemBody] = None
     from_user: Optional[Recipient] = Field(None, alias="from")
+    replyTo: list[Recipient] = []
     toRecipients: list[Recipient] = []
     ccRecipients: list[Recipient] = []
     bccRecipients: list[Recipient] = []
@@ -36,6 +37,8 @@ class Message(BaseModel):
     hasAttachments: Optional[bool] = None
     receivedDateTime: Optional[datetime] = None
     sentDateTime: Optional[datetime] = None
+    internetMessageId: Optional[str] = None
+    internetMessageHeaders: list[MessageHeader] = []
 
     @property
     def text(self) -> Optional[str]:

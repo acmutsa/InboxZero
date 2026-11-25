@@ -28,6 +28,7 @@ from app.email_service.outlook.types.draft import Draft
 from app.email_service.outlook.types.draft import DraftCreateRequest
 from app.email_service.outlook.types.draft import DraftListRequest
 from app.email_service.outlook.types.draft import DraftRequest
+from app.email_service.outlook.types.draft import ReplyCreateRequest
 
 from app.email_service.outlook.types.thread import Thread
 from app.email_service.outlook.types.thread import ThreadRequest
@@ -39,15 +40,23 @@ from app.email_service.outlook.types.subscription import SubscriptionRenewReques
 BASE_URL = "https://graph.microsoft.com/v1.0"
 MAX_PAGE_SIZE = 50
 
-class OutlookService:
+PREFER_IMMUTABLE_ID = 'IdType="ImmutableId"'
+PREFER_TEXT_BODY = 'outlook.body-content-type="text"'
 
+MESSAGE_FIELDS = ",".join((
+    "id", "conversationId", "parentFolderId", "subject", "bodyPreview", "body", "from", "replyTo",
+    "toRecipients", "ccRecipients", "bccRecipients", "categories", "isRead", "isDraft",
+    "hasAttachments", "receivedDateTime", "sentDateTime", "internetMessageId", "internetMessageHeaders",
+))
+THREAD_MESSAGE_FIELDS = "id,conversationId,parentFolderId,subject,from,isDraft,receivedDateTime,sentDateTime"
+
+class OutlookService:
     def __init__(self, token_manager: OutlookTokenManager) -> None:
         self.timeout = config.OUTLOOK_TIMEOUT_SECONDS
         self._session = token_manager.get_session()
 
-    # HTTP
-    def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        return self._request("GET", path, params=params)
+    def _get(self, path: str, params: dict[str, Any] | None = None, prefer: tuple[str, ...] = ()) -> dict[str, Any]:
+        return self._request("GET", path, params=params, prefer=prefer)
 
     def _post(self, path: str, body: dict[str, Any] | None = None, params: dict[str, Any] | None = None) -> dict[str, Any]:
         return self._request("POST", path, params=params, body=body)
@@ -58,9 +67,11 @@ class OutlookService:
     def _delete(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         return self._request("DELETE", path, params=params)
 
-    def _request(self, method: str, path: str, params: dict[str, Any] | None = None, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _request(self, method: str, path: str, params: dict[str, Any] | None = None, body: dict[str, Any] | None = None, prefer: tuple[str, ...] = ()) -> dict[str, Any]:
+        headers = {"Accept": "application/json", "Prefer": ", ".join((PREFER_IMMUTABLE_ID, *prefer))}
+
         try:
-            response = self._session.request(method, BASE_URL + path, headers={"Accept": "application/json"}, params=params, json=body, timeout=self.timeout)
+            response = self._session.request(method, BASE_URL + path, headers=headers, params=params, json=body, timeout=self.timeout)
 
         except requests.Timeout as error:
             raise OutlookServiceError("Outlook request timed out.", status_code=504) from error
@@ -91,7 +102,6 @@ class OutlookService:
         except requests.JSONDecodeError as error:
             raise OutlookServiceError("Outlook returned an invalid response.", status_code=502) from error
 
-
     @staticmethod
     def _id(value: str) -> str:
         return quote(value, safe="")
@@ -103,13 +113,9 @@ class OutlookService:
 
         return email
 
-
-    # Profile
     def get_profile(self) -> User:
         return User.model_validate(self._get("/me"))
 
-
-    # Mail folders
     def get_mail_folders(self, parent_folder_id: str | None = None, top: int = 100) -> MailFolderList:
         path = f"/me/mailFolders/{self._id(parent_folder_id)}/childFolders" if parent_folder_id else "/me/mailFolders"
         return MailFolderList.model_validate(self._get(path, {"$top": min(MAX_PAGE_SIZE, top)}))
@@ -123,8 +129,6 @@ class OutlookService:
     def delete_mail_folder(self, folder_id: str) -> None:
         self._delete(f"/me/mailFolders/{self._id(folder_id)}")
 
-
-    # Categories
     def get_categories(self) -> CategoryList:
         return CategoryList.model_validate(self._get("/me/outlook/masterCategories"))
 
@@ -137,24 +141,26 @@ class OutlookService:
     def delete_category(self, category_id: str) -> None:
         self._delete(f"/me/outlook/masterCategories/{self._id(category_id)}")
 
-
-    # Messages
     def get_messages(self, MessageListRequest: MessageListRequest) -> MessageList:
         return MessageList.model_validate(self._get("/me/messages", {"$top": min(MAX_PAGE_SIZE, MessageListRequest.top)}))
 
     def get_message(self, MessageRequest: MessageRequest) -> Message:
-        return Message.model_validate(self._get(f"/me/messages/{self._id(MessageRequest.id)}"))
+        return Message.model_validate(self._get(
+            f"/me/messages/{self._id(MessageRequest.id)}",
+            {"$select": MESSAGE_FIELDS},
+            prefer=(PREFER_TEXT_BODY,),
+        ))
 
     def update_message(self, messageUpdateRequest: MessageUpdateRequest) -> Message:
         return Message.model_validate(self._patch(f"/me/messages/{self._id(messageUpdateRequest.id)}", body=messageUpdateRequest.model_dump(exclude={"id"}, exclude_none=True)))
 
-
-    # Threads (Graph has no thread object for mailboxes. A thread is all messages with the same conversationId)
     def get_thread(self, threadRequest: ThreadRequest) -> Thread:
-        return Thread.model_validate(self._get("/me/messages", {"$filter": f"conversationId eq '{threadRequest.id}'", "$top": threadRequest.top}))
+        return Thread.model_validate(self._get("/me/messages", {
+            "$filter": f"conversationId eq '{threadRequest.id}'",
+            "$select": THREAD_MESSAGE_FIELDS,
+            "$top": min(MAX_PAGE_SIZE, threadRequest.top),
+        }))
 
-
-    # Drafts (in Graph a draft is a Message with isDraft=true)
     def get_drafts(self, DraftListRequest: DraftListRequest) -> DraftList:
         return DraftList.model_validate(self._get("/me/mailFolders/drafts/messages", {"$top": min(MAX_PAGE_SIZE, DraftListRequest.top)}))
 
@@ -169,11 +175,13 @@ class OutlookService:
     def create_draft(self, draftCreateRequest: DraftCreateRequest) -> Draft:
         return Draft.model_validate(self._post("/me/messages", body=draftCreateRequest.model_dump(exclude_none=True)))
 
+    def create_reply(self, replyCreateRequest: ReplyCreateRequest) -> Draft:
+        path = f"/me/messages/{self._id(replyCreateRequest.id)}/createReply"
+        return Draft.model_validate(self._post(path, body=replyCreateRequest.model_dump(exclude={"id"}, exclude_none=True)))
+
     def send_draft(self, draft_id: str) -> None:
         self._post(f"/me/messages/{self._id(draft_id)}/send")
 
-
-    # Subscriptions
     def post_subscription(self, subscriptionCreateRequest: SubscriptionCreateRequest) -> Subscription:
         return Subscription.model_validate(self._post("/subscriptions", body=subscriptionCreateRequest.model_dump(mode="json")))
 
