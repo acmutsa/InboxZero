@@ -17,51 +17,11 @@ import {
 import calendarStyles from '@/components/profile/WorkspaceCalendar.module.css';
 import dialogStyles from '@/components/ui/PreviewDialog.module.css';
 import inboxStyles from '@/components/InboxPanel.module.css';
+import { useCalendarEvents, type CalendarEvent } from '@/hooks/useCalendarEvents';
+import { demoMode } from '@/lib/auth-config';
 
-type CalendarEvent = {
-  id: number;
-  title: string;
-  date: string;
-  time: string;
-  calendar: string;
-  duration: number;
-};
-const sampleEvents: CalendarEvent[] = [
-  {
-    id: 1,
-    title: 'Project review',
-    date: '2026-10-12',
-    time: '10:00',
-    calendar: 'Work · Studio',
-    duration: 60,
-  },
-  {
-    id: 2,
-    title: 'Focus time',
-    date: '2026-10-13',
-    time: '13:00',
-    calendar: 'Personal',
-    duration: 60,
-  },
-  {
-    id: 3,
-    title: 'Design sync',
-    date: '2026-10-14',
-    time: '14:00',
-    calendar: 'Work · Studio',
-    duration: 60,
-  },
-  {
-    id: 4,
-    title: 'Studio catch-up',
-    date: '2026-10-16',
-    time: '10:00',
-    calendar: 'Work · Studio',
-    duration: 30,
-  },
-];
-// Stable fixture date keeps the UI aligned with the Figma sample workspace.
-const previewToday = new Date(2026, 9, 16, 12);
+// Demo mode keeps the fixed Figma sample date; real mode uses today.
+const previewToday = demoMode ? new Date(2026, 9, 16, 12) : new Date();
 const dateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const addDays = (date: Date, amount: number) =>
@@ -95,7 +55,14 @@ export default function WorkspaceCalendar() {
     },
     (_, i) => addDays(monthStart, i - monthStart.getDay()),
   );
-  const visibleEvents = sampleEvents.filter(
+  // The visible range, from midnight on the first day to midnight after the last.
+  const rangeDays = view === 'Month' ? monthDays : days;
+  const firstDay = rangeDays[0];
+  const lastDay = rangeDays[rangeDays.length - 1];
+  const timeMin = new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate()).toISOString();
+  const timeMax = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1).toISOString();
+  const { events, calendars, loading, error } = useCalendarEvents(timeMin, timeMax);
+  const visibleEvents = events.filter(
     (event) => !hidden.includes(event.calendar),
   );
   const title =
@@ -131,7 +98,9 @@ export default function WorkspaceCalendar() {
     const end = hour * 60 + minute + event.duration;
     const formatTime = (minutes: number) =>
       `${Math.floor(minutes / 60) % 12 || 12}:${String(minutes % 60).padStart(2, '0')}`;
-    const timeRange = `${formatTime(hour * 60 + minute)}–${formatTime(end)} ${end % 1440 >= 720 ? 'PM' : 'AM'}`;
+    const timeRange = event.allDay
+      ? 'All day'
+      : `${formatTime(hour * 60 + minute)}–${formatTime(end)} ${end % 1440 >= 720 ? 'PM' : 'AM'}`;
     return (
       <button
         className={`${calendarStyles['calendar-event']}${timed ? ` ${calendarStyles['calendar-event-timed']}` : ""}${timed && event.duration <= 30 ? ` ${calendarStyles['calendar-event-compact']}` : ""}`}
@@ -177,10 +146,7 @@ export default function WorkspaceCalendar() {
               className={calendarStyles['workspace-date-picker']}
             />
           </Card>
-          {[
-            ['My calendars', 'Personal', 'Work · Studio'],
-            ['Other calendars', 'Team availability', 'Holidays'],
-          ].map(([heading, ...items]) => (
+          {[['My calendars', ...calendars]].map(([heading, ...items]) => (
             <Card className={calendarStyles['calendar-list']} key={heading}>
               <h3>{heading}</h3>
               {items.map((item) => (
@@ -255,7 +221,9 @@ export default function WorkspaceCalendar() {
               <CalendarDays aria-hidden="true" />
               {title}
             </span>
-            <span>Local time</span>
+            <span aria-live="polite">
+              {loading ? 'Loading events…' : (error ?? 'Local time')}
+            </span>
           </div>
           <div
             ref={scrollRef}
@@ -323,9 +291,11 @@ export default function WorkspaceCalendar() {
                           .filter(
                             (event) =>
                               event.date === dateKey(day) &&
-                              Number(event.time.split(':')[0]) === hour,
+                              (event.allDay
+                                ? hour === 0
+                                : Number(event.time.split(':')[0]) === hour),
                           )
-                          .map((event) => eventButton(event, true))}
+                          .map((event) => eventButton(event, !event.allDay))}
                       </div>
                     ))}
                   </div>
@@ -344,7 +314,9 @@ export default function WorkspaceCalendar() {
         <DialogContent className={dialogStyles['preview-dialog']}>
           <DialogTitle>{selected?.title}</DialogTitle>
           <DialogDescription>
-            {selected?.date} · {selected?.time} · {selected?.duration} minutes
+            {selected?.allDay
+              ? `${selected.date} · All day`
+              : `${selected?.date} · ${selected?.time} · ${selected?.duration} minutes`}
           </DialogDescription>
           <p>{selected?.calendar}</p>
           <Button onClick={() => setSelected(null)}>Done</Button>
