@@ -18,20 +18,20 @@ RedisUrlStr = Annotated[RedisDsn, AfterValidator(str)]
 Secret32 = Annotated[str, Field(min_length=44)]
 
 class Config(BaseSettings):
-    # postgres 
+    #postgres
     POSTGRES_HOST:str 
     POSTGRES_PORT:int
     POSTGRES_USER:str 
     POSTGRES_PASSWORD:str
     POSTGRES_DB:str = "inbox-zero-db"
     POSTGRES_URL: PostgresUrlStr
-
-    # redis
+    #redis
     REDIS_HOST: str
     REDIS_PORT: int
     REDIS_URL: RedisUrlStr
-    REDIS_EMAIL_QUEUE: str = "email"
-
+    REDIS_EMAIL_QUEUE: str = "email_queue"
+    REDIS_SYNC_QUEUE: str = "sync"
+    REDIS_DRAFT_QUEUE: str = "draft"
     # google
     GOOGLE_CLIENT_ID: str
     GOOGLE_CLIENT_SECRET: str
@@ -48,15 +48,24 @@ class Config(BaseSettings):
     GOOGLE_REFRESH_TOKEN_SECRET: Secret32
     GMAIL_TIMEOUT_SECONDS: Annotated[float, Field(gt=0)] = 30
     GMAIL_PUBSUB_AUDIENCE: str  
-    GMAIL_PUBSUB_SERVICE_ACCOUNT: str 
-
-    # app
+    GMAIL_PUBSUB_SERVICE_ACCOUNT: str
+    # outlook
+    OUTLOOK_CLIENT_ID: str
+    OUTLOOK_CLIENT_SECRET: str
+    OUTLOOK_AUTHORITY: HttpUrlStr = "https://login.microsoftonline.com/common"
+    OUTLOOK_REDIRECT_URI: HttpUrlStr = "http://localhost:3000/auth/outlook/callback"
+    OUTLOOK_SCOPES: list[str] = ["User.Read", "Mail.ReadWrite", "Mail.Send", "MailboxSettings.ReadWrite"]
+    OUTLOOK_STATE_SECRET: Secret32
+    OUTLOOK_STATE_EXPIRE_SECONDS: int = 600
+    OUTLOOK_TIMEOUT_SECONDS: Annotated[float, Field(gt=0)] = 30
+    #api
     ENVIRONMENT: str = "development"
     CORS: list[HttpUrl] = ["http://localhost:3000"]
     ALGORITHM: str = "HS256"
     SECRET_KEY: Secret32
     AUDIENCE: list[HttpUrl]
-    
+    #pipeline
+    GEMINI_MODEL: str
 
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8")
 
