@@ -72,6 +72,25 @@ export const GmailCallbackResponseSchema = z.object({
 });
 export type GmailCallbackResponse = z.infer<typeof GmailCallbackResponseSchema>;
 
+// Google Calendar (api/app/email_service/gmail/types/calendar_event.py)
+
+/** EventTime: `dateTime` for timed events, `date` (YYYY-MM-DD) for all-day ones. */
+export const CalendarEventTimeSchema = z.object({
+  dateTime: z.string().nullable(), // ISO 8601
+  date: z.string().nullable(),
+});
+
+/** CalendarEvent */
+export const GoogleCalendarEventSchema = z.object({
+  id: z.string(),
+  summary: z.string().nullable(),
+  start: CalendarEventTimeSchema,
+  end: CalendarEventTimeSchema,
+});
+export type GoogleCalendarEvent = z.infer<typeof GoogleCalendarEventSchema>;
+
+export const GoogleCalendarEventListSchema = z.array(GoogleCalendarEventSchema);
+
 // Outlook connection (api/app/email_service/outlook/router.py)
 export const ConnectOutlookRequestSchema = z.object({
   outlook: z.email("Enter a valid email address."),

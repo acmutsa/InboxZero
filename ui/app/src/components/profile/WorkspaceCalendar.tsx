@@ -21,7 +21,9 @@ import { useCalendarEvents, type CalendarEvent } from '@/hooks/useCalendarEvents
 import { demoMode } from '@/lib/auth-config';
 
 // Demo mode keeps the fixed Figma sample date; real mode uses today.
-const previewToday = demoMode ? new Date(2026, 9, 16, 12) : new Date();
+// A function (not a constant) so "today" is current on every render, even
+// if the tab stays open past midnight.
+const getToday = () => (demoMode ? new Date(2026, 9, 16, 12) : new Date());
 const dateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const addDays = (date: Date, amount: number) =>
@@ -33,7 +35,8 @@ const hourLabel = (hour: number) =>
 
 export default function WorkspaceCalendar() {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [date, setDate] = useState(previewToday);
+  const today = getToday();
+  const [date, setDate] = useState(getToday);
   const [view, setView] = useState('Week');
   const [hidden, setHidden] = useState<string[]>([]);
   const [selected, setSelected] = useState<CalendarEvent | null>(null);
@@ -96,11 +99,21 @@ export default function WorkspaceCalendar() {
   function eventButton(event: CalendarEvent, timed = false) {
     const [hour, minute] = event.time.split(':').map(Number);
     const end = hour * 60 + minute + event.duration;
-    const formatTime = (minutes: number) =>
-      `${Math.floor(minutes / 60) % 12 || 12}:${String(minutes % 60).padStart(2, '0')}`;
+    const formatTime = (minutes: number) => {
+      const ofDay = minutes % 1440; // wrap events that end after midnight
+      return {
+        clock: `${Math.floor(ofDay / 60) % 12 || 12}:${String(ofDay % 60).padStart(2, '0')}`,
+        period: ofDay >= 720 ? 'PM' : 'AM',
+      };
+    };
+    const startTime = formatTime(hour * 60 + minute);
+    const endTime = formatTime(end);
+    // Only share one AM/PM when both ends have the same one ("9:00–10:00 AM").
     const timeRange = event.allDay
       ? 'All day'
-      : `${formatTime(hour * 60 + minute)}–${formatTime(end)} ${end % 1440 >= 720 ? 'PM' : 'AM'}`;
+      : startTime.period === endTime.period
+        ? `${startTime.clock}–${endTime.clock} ${endTime.period}`
+        : `${startTime.clock} ${startTime.period}–${endTime.clock} ${endTime.period}`;
     return (
       <button
         className={`${calendarStyles['calendar-event']}${timed ? ` ${calendarStyles['calendar-event-timed']}` : ""}${timed && event.duration <= 30 ? ` ${calendarStyles['calendar-event-compact']}` : ""}`}
@@ -141,7 +154,7 @@ export default function WorkspaceCalendar() {
               onSelect={setDate}
               month={date}
               onMonthChange={setDate}
-              today={previewToday}
+              today={today}
               showOutsideDays={false}
               className={calendarStyles['workspace-date-picker']}
             />
@@ -180,7 +193,7 @@ export default function WorkspaceCalendar() {
                 >
                   <ChevronLeft />
                 </Button>
-                <Button variant="outline" onClick={() => setDate(previewToday)}>
+                <Button variant="outline" onClick={() => setDate(getToday())}>
                   Today
                 </Button>
                 <Button
@@ -270,7 +283,7 @@ export default function WorkspaceCalendar() {
                   <div
                     className={calendarStyles['calendar-day-label']}
                     key={dateKey(day)}
-                    data-today={dateKey(day) === dateKey(previewToday)}
+                    data-today={dateKey(day) === dateKey(today)}
                   >
                     <span>
                       {day.toLocaleDateString('en-US', { weekday: 'short' })}

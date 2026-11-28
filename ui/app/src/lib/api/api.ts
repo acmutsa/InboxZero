@@ -13,6 +13,7 @@ import {
   ErrorResponseSchema,
   GmailCallbackRequestSchema,
   GmailCallbackResponseSchema,
+  GoogleCalendarEventListSchema,
   OutlookCallbackRequestSchema,
   OutlookCallbackResponseSchema,
   UpdateUserRequestSchema,
@@ -139,6 +140,17 @@ export function createApiClient(getToken: GetToken) {
         "/auth/google/callback",
         GmailCallbackResponseSchema,
         validate(GmailCallbackRequestSchema, body),
+      ),
+
+    // Google Calendar
+    getGoogleCalendarEvents: (accountId: string, timeMin: string, timeMax: string) =>
+      get(
+        `/auth/google/calendar/events?${new URLSearchParams({
+          account_id: accountId,
+          time_min: timeMin,
+          time_max: timeMax,
+        })}`,
+        GoogleCalendarEventListSchema,
       ),
 
     // Outlook connection
