@@ -63,7 +63,6 @@ def outlook_push_notification(
 
         try:
             account = email_account_find_one_by_id(db, account_id)
-
         except SQLAlchemyError:
             db.rollback()
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Could not look up the email account.")

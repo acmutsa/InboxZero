@@ -2,9 +2,12 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 
 
-class ReplyDraft(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    to_address: str
-    subject: str
+class EmailReplyDraftRequest(BaseModel):
+    reply_to_id: str | None = None   
+    thread_id: str         
+    to: list[str]         
+    cc: list[str] = []
+    subject: str                     
     body: str
+    is_html: bool = False
+    references: list[str] = []        # Gmail: References chain
