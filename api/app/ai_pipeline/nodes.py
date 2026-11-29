@@ -94,10 +94,6 @@ def handle_failure(state: EmailState):
     logger.info(f"Failed at: {state['error']}")
     return {}
 
-def save_draft(state: EmailState):
-    return {}
-
-
 def is_no_reply(header_from: str) -> bool:
     _, email = parseaddr(header_from)         
     local_part = email.split("@")[0].lower()   
