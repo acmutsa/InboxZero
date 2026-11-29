@@ -17,7 +17,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./api:/usr/app
+      - ./api:/app
     networks:
       - inbox-zero-network
     environment:

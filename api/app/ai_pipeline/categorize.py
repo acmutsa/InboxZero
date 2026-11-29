@@ -1,24 +1,56 @@
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.user_context import CategoryOption
 from app.constants import DEFAULT_CATEGORIES
 from app.db.schema import Category
-from app.email_service.types.message import MessageLabel
+from app.db.schema import Email
 from app.repositories.category import category_find_all_by_user_id
 
-CATEGORIZE_SKIP_LABELS = {MessageLabel.DRAFT, MessageLabel.SPAM, MessageLabel.TRASH, MessageLabel.SENT}
+# EmailMessage.labels holds provider label IDs as plain strings (Gmail: "SPAM", "SENT", ...).
+CATEGORIZE_SKIP_LABELS = {"DRAFT", "SPAM", "TRASH", "SENT"}
 
 
-def categorize_skip_reason(labels, is_reply: bool, categories: tuple[CategoryOption, ...]) -> str | None:
+def categorize_skip_reason(labels, categories: tuple[CategoryOption, ...]) -> str | None:
     skipped = set(labels) & CATEGORIZE_SKIP_LABELS
     if skipped:
         return f"label: {', '.join(sorted(skipped))}"
-    if is_reply:
-        return "part of an existing thread"
     if not categories:
         return "no categories"
+    return None
+
+
+def inherited_category(
+    db: Session,
+    email_id: uuid.UUID,
+    earlier_message_ids: list[str],
+    categories: tuple[CategoryOption, ...],
+) -> CategoryOption | None:
+    """Category of the most recent earlier message in the thread that is already categorized in the DB.
+
+    `earlier_message_ids` are provider message ids, newest first. Returns None when none of them
+    are stored with a category (e.g. the thread started before the account was connected).
+    """
+    if not earlier_message_ids:
+        return None
+
+    account_id = select(Email.email_account_id).where(Email.id == email_id).scalar_subquery()
+    rows = db.execute(
+        select(Email.provider_message_id, Email.category_id).where(
+            Email.email_account_id == account_id,
+            Email.provider_message_id.in_(earlier_message_ids),
+            Email.category_id.is_not(None),
+        )
+    ).all()
+    category_by_message = {provider_message_id: category_id for provider_message_id, category_id in rows}
+    options_by_id = {category.id: category for category in categories if category.id is not None}
+
+    for message_id in earlier_message_ids:
+        category = options_by_id.get(category_by_message.get(message_id))
+        if category is not None:
+            return category
     return None
 
 

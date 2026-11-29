@@ -34,9 +34,10 @@ def email_binning_gate(state: EmailState) -> dict:
             "attempts": state["attempts"] + 1,
         }
 
-    category = None
+    # Keep a category inherited from the thread (set in code_check); otherwise use the AI's pick.
+    category = state.get("category")
     user = state.get("user")
-    if state.get("categorize_skip_reason") is None and user is not None and user.categories:
+    if category is None and state.get("categorize_skip_reason") is None and user is not None and user.categories:
         category = user.find_category(result.category)
         if category is None:
             allowed = ", ".join(c.name for c in user.categories)

@@ -44,8 +44,6 @@ MAX_PAGE_SIZE = 50
 PREFER_IMMUTABLE_ID = 'IdType="ImmutableId"'
 PREFER_TEXT_BODY = 'outlook.body-content-type="text"'
 
-class OutlookService:
-
 MESSAGE_FIELDS = ",".join((
     "id", "conversationId", "parentFolderId", "subject", "bodyPreview", "body", "from", "replyTo",
     "toRecipients", "ccRecipients", "bccRecipients", "categories", "isRead", "isDraft",
