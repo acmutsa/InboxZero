@@ -1,5 +1,7 @@
 import uuid
 
+from datetime import datetime
+
 from redis import Redis
 from rq import Queue
 from rq import Retry
@@ -10,6 +12,9 @@ JOB_RETRY = Retry(max=2, interval=[1, 2])
 
 DRAFT_EMAIL_JOB = "app.jobs.process_email.process_email"
 DRAFT_EMAIL_TIMEOUT_SECONDS = 300
+
+GMAIL_WATCH_JOB = "app.jobs.mailbox_watch.start_gmail_watch"
+OUTLOOK_SUBSCRIPTION_JOB = "app.jobs.mailbox_watch.start_outlook_subscription"
 
 redis_connection = Redis.from_url(config.REDIS_URL)
 
@@ -30,3 +35,16 @@ def enqueue_new_outlook(job_name: str, queue: Queue, account_id: uuid.UUID, mess
 def enqueue_draft_email(queue: Queue, email_id: uuid.UUID) -> str:
     job = queue.enqueue(DRAFT_EMAIL_JOB, str(email_id), job_id=f"draft-email-{email_id}", job_timeout=DRAFT_EMAIL_TIMEOUT_SECONDS)
     return job.id
+
+def enqueue_gmail_watch(queue: Queue, account_id: uuid.UUID, at: datetime | None = None) -> str:
+    return _enqueue_mailbox_watch(queue, GMAIL_WATCH_JOB, "gmail-watch", account_id, at)
+
+def enqueue_outlook_subscription(queue: Queue, account_id: uuid.UUID, at: datetime | None = None) -> str:
+    return _enqueue_mailbox_watch(queue, OUTLOOK_SUBSCRIPTION_JOB, "outlook-subscription", account_id, at)
+
+def _enqueue_mailbox_watch(queue: Queue, job_name: str, prefix: str, account_id: uuid.UUID, at: datetime | None) -> str:
+    if at is None:
+        return queue.enqueue(job_name, str(account_id), job_timeout=JOB_TIMEOUT_SECONDS, retry=JOB_RETRY).id
+
+    job_id = f"{prefix}-{account_id}-{int(at.timestamp())}"
+    return queue.enqueue_at(at, job_name, str(account_id), job_id=job_id, job_timeout=JOB_TIMEOUT_SECONDS, retry=JOB_RETRY).id

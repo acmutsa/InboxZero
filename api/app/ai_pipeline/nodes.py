@@ -3,6 +3,7 @@ from app.ai_pipeline.agents import agent_bin,agent_draft
 from app.ai_pipeline.llm_input import format_email_for_llm
 from app.ai_pipeline.categorize import categorize_skip_reason
 from app.ai_pipeline.categorize import inherited_category
+from app.ai_pipeline.categorize import provider_category_id
 from app.db.session import SessionLocal
 from app.email_service.types.error import EmailServiceError
 from app.email_service.types.message import EmailMessage
@@ -75,7 +76,8 @@ def categorize_node(state: EmailState):
 
     if state["provider"] is not None:
         try:
-            state["provider"].apply_category(state["message_id"], category.name)
+            provider = state["provider"]
+            provider.assign_category(state["message_id"], provider_category_id(provider, category.name))
         except EmailServiceError:
             logger.exception(
                 "Could not apply category in the mailbox",

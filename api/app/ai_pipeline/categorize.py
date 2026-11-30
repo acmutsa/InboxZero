@@ -8,6 +8,8 @@ from app.constants import DEFAULT_CATEGORIES
 from app.db.schema import Category
 from app.db.schema import Email
 from app.repositories.category import category_find_all_by_user_id
+from app.email_service.provider import EmailProvider
+from app.email_service.types.category import EmailCategoryCreateRequest
 
 # EmailMessage.labels holds provider label IDs as plain strings (Gmail: "SPAM", "SENT", ...).
 CATEGORIZE_SKIP_LABELS = {"DRAFT", "SPAM", "TRASH", "SENT"}
@@ -79,3 +81,12 @@ def load_category_options(db: Session, user_id: uuid.UUID) -> list[CategoryOptio
 
 def _from_row(category: Category) -> CategoryOption:
     return CategoryOption(id=category.id, name=category.category_name, description=category.category_description)
+
+
+def provider_category_id(provider: EmailProvider, name: str) -> str:
+    """Id of the mailbox folder/label called `name`, creating it if the mailbox has none."""
+    wanted = name.strip().lower()
+    for existing in provider.get_categories().categories:
+        if existing.name.strip().lower() == wanted:
+            return existing.id
+    return provider.create_category(EmailCategoryCreateRequest(name=name)).id
