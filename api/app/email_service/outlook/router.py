@@ -10,6 +10,8 @@ from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import status
 
+from redis.exceptions import RedisError
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -29,6 +31,9 @@ from app.email_service.outlook.oauth import MicrosoftOAuth
 from app.email_service.outlook.outlook import OutlookService
 from app.email_service.outlook.token_manager import OutlookTokenManager
 from app.email_service.outlook.types.error import OutlookServiceError
+
+from app.queue.redis import enqueue_outlook_subscription
+from app.queue.redis import sync_queue
 
 from app.repositories.email_account import create_email_account
 from app.repositories.email_account import email_account_find_one_by_email_and_user_id
@@ -133,6 +138,12 @@ def callback(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to save Outlook. Please try again later.",
         )
 
+    try:
+        enqueue_outlook_subscription(sync_queue, account.id)
+    except RedisError:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to add Outlook Watch to the queue. Please try again later.",
+        )
     return {
         "email": email,
         "connected": True

@@ -10,11 +10,12 @@ from app.models.user_context import UserContext
 from app.db.session import SessionLocal
 from app.email_service.provider import EmailProvider
 from app.email_service.registry import get_email_provider
-from app.email_service.types.draft import ReplyDraft
+from app.email_service.types.draft import EmailReplyDraftRequest
 from app.email_service.types.error import EmailServiceError
 from app.email_service.types.error import UnsupportedProviderError
 from app.email_service.types.message import EmailMessage
 from app.email_service.types.thread import EmailThread
+from app.email_service.types.thread import EmailThreadRequest
 from app.repositories.draft import draft_create_for_email
 from app.repositories.draft import draft_find_one_by_email_id
 from app.repositories.email import email_find_one_by_email_id
@@ -52,6 +53,22 @@ def process_email(email_id: str) -> None:
         _save_draft(provider, email_uuid, message, reply_to_address(state["headers"]), draft)
 
 
+def message_headers(message: EmailMessage) -> dict:
+    """Lower-cased headers for the pipeline.
+
+    EmailMessage no longer carries raw headers, so this falls back to the fields it does
+    have (from/subject/cc). Real headers are used again automatically if they come back.
+    """
+    raw = getattr(message, "headers", None) or {}
+    headers = {k.lower(): v for k, v in dict(raw).items()}
+    headers.setdefault("from", message.sender)
+    if message.subject is not None:
+        headers.setdefault("subject", message.subject)
+    if message.cc:
+        headers.setdefault("cc", message.cc)
+    return headers
+
+
 def reply_to_address(headers: dict) -> str:
     return headers.get("reply-to") or headers.get("from") or ""
 
@@ -75,16 +92,21 @@ def _save_draft(
 
         saved = draft_create_for_email(db, email, to_address=to_address, subject=draft.subject, body=draft.body)
         draft_row_id = saved.id
-        provider_draft_id = provider.create_reply_draft(
-            original,
-            ReplyDraft(to_address=to_address, subject=draft.subject, body=draft.body),
+        provider_draft_id = provider.create_draft(
+            EmailReplyDraftRequest(
+                reply_to_id=original.id,
+                thread_id=original.thread_id,
+                to=[to_address],
+                subject=draft.subject,
+                body=draft.body,
+            ),
         )
         saved.provider_draft_id = provider_draft_id
         db.commit()
 
     logger.info(
         "Draft saved",
-        extra={"email_id": str(email_id), "draft_id": str(draft_row_id), "provider_draft_id": provider_draft_id},
+        extra={"email_id": str(email_id),"body": str(draft), "draft_id": str(draft_row_id), "provider_draft_id": provider_draft_id},
     )
 
 
@@ -103,7 +125,7 @@ def build_initial_state(
         "email_id": email_id,
         "message_id": message.id,
         "label_ids": sorted(message.labels),
-        "headers": dict(message.headers),
+        "headers": message_headers(message),
         "body": body,
         "message": message,
         "thread": thread,
@@ -161,15 +183,18 @@ def _load_email(
 
     try:
         message = provider.get_message(provider_message_id)
-        thread = provider.get_thread(message.thread_id)
+        thread = provider.get_thread(EmailThreadRequest(id=message.thread_id))
     except EmailServiceError as error:
         if error.status_code == 404:
             logger.info("Message was deleted before it could be processed", extra={"email_id": str(email_id)})
             return None
         raise
 
+    # Imported here, like email_graph above, so loading this module doesn't build the AI agents.
+    from app.ai_pipeline.nodes import previous_message_id
+
     previous = None
-    previous_id = thread.previous_message_id(message)
+    previous_id = previous_message_id(thread, message)
     if previous_id is not None:
         try:
             previous = provider.get_message(previous_id)

@@ -49,6 +49,7 @@ class Config(BaseSettings):
     GMAIL_TIMEOUT_SECONDS: Annotated[float, Field(gt=0)] = 30
     GMAIL_PUBSUB_AUDIENCE: str  
     GMAIL_PUBSUB_SERVICE_ACCOUNT: str
+    GMAIL_PUBSUB_TOPIC: str | None = None
     # outlook
     OUTLOOK_CLIENT_ID: str
     OUTLOOK_CLIENT_SECRET: str
@@ -58,6 +59,7 @@ class Config(BaseSettings):
     OUTLOOK_STATE_SECRET: Secret32
     OUTLOOK_STATE_EXPIRE_SECONDS: int = 600
     OUTLOOK_TIMEOUT_SECONDS: Annotated[float, Field(gt=0)] = 30
+    OUTLOOK_NOTIFICATION_URL: str | None = None
     #api
     ENVIRONMENT: str = "development"
     CORS: list[HttpUrl] = ["http://localhost:3000"]
