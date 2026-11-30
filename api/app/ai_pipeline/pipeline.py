@@ -7,7 +7,7 @@ from app.ai_pipeline.nodes import (
 )
 from app.ai_pipeline.gates import (
     email_binning_gate, email_drafting_gate,
-    route_after_bin_gate, route_after_categorize, route_after_gate,
+    route_after_bin_gate, route_after_categorize, route_after_code_check, route_after_gate,
 )
 
 g = StateGraph(EmailState)
@@ -21,15 +21,16 @@ g.add_node("ai_draft_gate", email_drafting_gate)
 g.add_node("record_skip", record_skip)
 g.add_node("handle_failure", handle_failure)
 
-# 1. Gate 1: deterministic checks → (skip | classify)
-# Only emails that pass are classified and categorized.
+# 1. Gate 1: deterministic checks → (skip | categorize inherited | classify)
+# Only emails that pass are classified and categorized; a reply that inherited its
+# thread's category skips the AI bin and goes straight to categorize.
 g.add_edge(START, "code_check")
-g.add_conditional_edges("code_check", route_after_gate, {
+g.add_conditional_edges("code_check", route_after_code_check, {
     "Success": "ai_bin_check",
+    #"Categorize": "categorize",
     "Skip": "record_skip",
     "Error": "handle_failure",
     "GiveUp": "handle_failure",
-    #"Categorize": "categorize", add later the idea is to have the ai bin be skipped if there are inherited categories
 })
 
 

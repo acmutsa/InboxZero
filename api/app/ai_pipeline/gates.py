@@ -75,6 +75,13 @@ def route_after_bin_gate(state: EmailState) -> str:
     return "Categorize"
 
 
+def route_after_code_check(state: EmailState) -> str:
+    # A reply that inherited its thread's category goes straight to categorize, skipping the AI bin.
+    #if not state.get("skip_reason") and state.get("error") is None and state.get("category") is not None:
+        #return "Categorize"
+    return route_after_gate(state)
+
+
 def route_after_categorize(state: EmailState) -> str:
     if state.get("skip_reason"):
         return "Skip"
