@@ -13,7 +13,7 @@ def email_counts_by_category(
     db: Session,
     email_account_id: uuid.UUID,
 ) -> list[dict]:
-    # Outer join so emails the AI hasn't categorized yet still count.
+
     category_name = func.coalesce(Category.category_name, "Uncategorized")
     rows = db.execute(
         select(

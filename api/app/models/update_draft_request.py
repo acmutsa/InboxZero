@@ -1,8 +1,6 @@
 from typing import Annotated
-
 from pydantic import BaseModel
 from pydantic import StringConstraints
-
 from app.db.schema import DraftStatus
 
 

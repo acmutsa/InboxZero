@@ -273,19 +273,14 @@ def statsCategories_endpoint(
 
         if user is None:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Account not found. Please create an account first.",
+                status_code=status.HTTP_404_NOT_FOUND, detail="Account not found. Please create an account first."
             )
 
-        account = email_account_find_one_by_email_id_and_user_id(
-            db,
-            email_account_id,
-            user.id,
-        )
+        account = email_account_find_one_by_email_id_and_user_id( db, email_account_id, user.id)
 
         if account is None:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Email account not found.",
+                status_code=status.HTTP_404_NOT_FOUND, detail="Email account not found."
             )
 
         return email_counts_by_category(db, email_account_id)
@@ -293,8 +288,7 @@ def statsCategories_endpoint(
     except SQLAlchemyError:
         db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to retrieve email statistics. Please try again later.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve email statistics. Please try again later."
         )
 
 @app.get(
@@ -311,28 +305,22 @@ def emailDrafts_endpoint(
 
         if user is None:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Account not found. Please create an account first.",
+                status_code=status.HTTP_404_NOT_FOUND, detail="Account not found. Please create an account first."
             )
 
-        account = email_account_find_one_by_email_id_and_user_id(
-            db,
-            email_account_id,
-            user.id,
-        )
+        account = email_account_find_one_by_email_id_and_user_id( db, email_account_id, user.id)
 
         if account is None:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Email account not found.",
-            )
+                status_code=status.HTTP_404_NOT_FOUND, detail="Email account not found."
+                )
 
         return {"drafts": draft_count(db, email_account_id)}
 
     except SQLAlchemyError:
         db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to retrieve draft statistics. Please try again later.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve draft statistics. Please try again later."
         )
 
 
@@ -350,7 +338,7 @@ def find_all_emails_endpoint(
 
         if user is None:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Account not found. Please create an account first.",
+                status_code=status.HTTP_404_NOT_FOUND, detail="Account not found. Please create an account first."
             )
 
         emails = emails_find_all_by_user(db, user.id)
@@ -358,7 +346,7 @@ def find_all_emails_endpoint(
     except SQLAlchemyError:
         db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve emails. Please try again later.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve emails. Please try again later."
         )
 
     return [EmailResponse.from_email(email) for email in emails]

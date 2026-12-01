@@ -32,7 +32,6 @@ def draft_create_for_email(
     subject: str | None,
     body: str | None,
 ) -> Draft:
-    """Add a reply draft for `email`. The caller commits."""
     draft = Draft(
         email_account_id=email.email_account_id,
         category_id=email.category_id,
@@ -51,12 +50,7 @@ def drafts_find_all_by_user(
     user_id: uuid.UUID,
     status: DraftStatus,
 ) -> list[Draft]:
-    return list(db.scalars(
-        select(Draft)
-        .join(EmailAccount, Draft.email_account_id == EmailAccount.id)
-        .where(EmailAccount.user_id == user_id, EmailAccount.deleted_at.is_(None), Draft.status == status)
-        .order_by(Draft.updated_at.desc())
-    ))
+    return list(db.scalars(select(Draft).join(EmailAccount, Draft.email_account_id == EmailAccount.id).where(EmailAccount.user_id == user_id, EmailAccount.deleted_at.is_(None), Draft.status == status).order_by(Draft.updated_at.desc())))
 
 
 def draft_find_one_by_id_and_user_id(
@@ -64,11 +58,7 @@ def draft_find_one_by_id_and_user_id(
     draft_id: uuid.UUID,
     user_id: uuid.UUID,
 ) -> Draft | None:
-    return db.scalar(
-        select(Draft)
-        .join(EmailAccount, Draft.email_account_id == EmailAccount.id)
-        .where(Draft.id == draft_id, EmailAccount.user_id == user_id, EmailAccount.deleted_at.is_(None))
-    )
+    return db.scalar(select(Draft).join(EmailAccount, Draft.email_account_id == EmailAccount.id).where(Draft.id == draft_id, EmailAccount.user_id == user_id, EmailAccount.deleted_at.is_(None)))
 
 
 def draft_update(
@@ -77,9 +67,8 @@ def draft_update(
     body: str | None,
     status: DraftStatus | None,
 ) -> Draft | None:
-    """Update a draft that is still in review; None if it was approved meanwhile."""
     values = {key: value for key, value in {"body": body, "status": status}.items() if value is not None}
-    # Conditional UPDATE so two approves at once can't both win.
+
     updated = db.execute(
         update(Draft)
         .where(Draft.id == draft.id, Draft.status == DraftStatus.in_review)

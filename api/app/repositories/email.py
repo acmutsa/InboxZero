@@ -52,10 +52,4 @@ def emails_find_all_by_user(
     db: Session,
     user_id: uuid.UUID,
 ) -> list[Email]:
-    return list(db.scalars(
-        select(Email)
-        .join(EmailAccount, Email.email_account_id == EmailAccount.id)
-        .where(EmailAccount.user_id == user_id, EmailAccount.deleted_at.is_(None))
-        .options(selectinload(Email.category))
-        .order_by(Email.created_at.desc())
-    ))
+    return list(db.scalars(select(Email).join(EmailAccount, Email.email_account_id == EmailAccount.id).where(EmailAccount.user_id == user_id, EmailAccount.deleted_at.is_(None)).options(selectinload(Email.category)).order_by(Email.created_at.desc())))
