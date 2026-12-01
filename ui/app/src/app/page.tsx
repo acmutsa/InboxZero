@@ -1,51 +1,142 @@
-import Grainient from "@/components/Grainient";
+import GlassIcon from '@/components/GlassIcon';
+import { ArrowDown, Check, FilePenLine, Link2, ShieldCheck } from 'lucide-react';
+import LandingInboxPreview from '@/components/LandingInboxPreview';
+import Grainient from '@/components/Grainient';
+import AuthCta from '@/components/AuthCta';
+import FloatingNavbar from '@/components/FloatingNavbar';
+import SiteFooter from '@/components/SiteFooter';
+import { Section } from '@/components/ui/Section';
+import { Card } from '@/components/ui/card';
+import { demoMode } from '@/lib/auth-config';
+import landingStyles from '@/app/page.module.css';
+import navigationStyles from '@/components/FloatingNavbar.module.css';
+
+const steps = [
+  { title: 'Connect', copy: 'Bring your Gmail and Outlook accounts into one workspace.', icon: Link2 },
+  { title: 'Review', copy: 'Find sorted messages and suggested replies ready for a look.', icon: FilePenLine },
+  { title: 'Approve', copy: 'Make an edit or give the final okay. Every reply is your call.', icon: Check },
+];
+const services = [
+  ['ORGANIZE', 'Find what matters.', 'Keep important messages in view and everyday noise in its place.'],
+  ['RESPOND', 'Start with a draft.', 'Review a suggested reply instead of starting from a blank page.'],
+  ['SCHEDULE', 'Make room to meet.', 'Calendar context helps you review scheduling replies with confidence.'],
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-1 flex-col bg-[#030711] text-white">
-      {/* Nav */}
-      <header className="fixed inset-x-0 top-0 z-20 border-b border-white/10 bg-[#030711]/60 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <span className="text-sm font-semibold tracking-tight text-white">
-            Inbox Zero
-          </span>
-          <a
-            href="#"
-            className="rounded-full bg-white px-4 py-2 text-sm font-medium text-[#030711] transition-colors hover:bg-sky-100"
-          >
-            Get started
-          </a>
-        </div>
-      </header>
-
-      {/* Hero */}
-      <section className="relative flex min-h-screen items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 z-0">
+    <main className="landing">
+      <FloatingNavbar
+        action={
+          <AuthCta
+            demo={demoMode}
+            className={navigationStyles['nav-cta']}
+            signInClassName={navigationStyles['nav-sign-in']}
+          />
+        }
+      />
+      <section id="home" className={landingStyles['hero']} aria-labelledby="hero-title">
+        <div className={landingStyles['hero-background']} aria-hidden="true">
           <Grainient
-            color1="#6ea1cb"
-            color2="#12246e"
-            color3="#020f2b"
             timeSpeed={1.5}
             grainAmount={0.06}
             contrast={1.4}
             zoom={0.9}
           />
         </div>
-
-        <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-6 py-32 text-center">
-          <span className="mb-6 rounded-full border border-white/20 bg-white/5 px-4 py-1.5 text-xs font-medium tracking-wide text-sky-200">
-            AI email assistant
-          </span>
-          <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-6xl">
-            Reach inbox zero without writing a single reply.
-          </h1>
-          <p className="mt-6 max-w-xl text-lg leading-8 text-slate-200/90">
-            Inbox Zero reads every email as it arrives, sorts it, and drafts the reply for
-            you — checking your calendar when scheduling is involved. You just approve,
-            edit, or reject. Nothing ever sends without your click.
+        <div className={landingStyles['hero-copy']}>
+          <h1 id="hero-title" className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-[1200ms] motion-safe:ease-out">Your inbox, handled.</h1>
+          <p>
+            Email sorted. Replies drafted. Calendar checked.
+            <br />You make the final call.
           </p>
+          <div className={landingStyles['hero-actions']}>
+            <AuthCta demo={demoMode} className={landingStyles['light']} />
+            <a href="#about" className={landingStyles['secondary-link']}>
+              See how it works <ArrowDown aria-hidden="true" />
+            </a>
+          </div>
+          <small className={landingStyles['approval-note']}>
+            <ShieldCheck aria-hidden="true" /> Nothing sends without your approval.
+          </small>
+        </div>
+        <div className={landingStyles['product-preview']}>
+          <h2 className="sr-only">Inbox workspace preview</h2>
+          <LandingInboxPreview />
         </div>
       </section>
-    </div>
+      <Section
+        id="about"
+        title="Three steps to a clearer inbox."
+        description="Less time managing email. More space for the rest of your day."
+        className={landingStyles['landing-section']}
+      >
+        <Card className={`${landingStyles['steps']} glass-surface`}>
+          {steps.map(({ title, copy, icon: Icon }, index) => (
+            <article key={title}>
+              <div className={landingStyles['step-heading']}><span>0{index + 1}</span><Icon aria-hidden="true" /></div>
+              <h3>{title}</h3>
+              <p>{copy}</p>
+            </article>
+          ))}
+        </Card>
+      </Section>
+      <Section
+        id="services"
+        title="A head start on every message."
+        description="A little help with the work behind your inbox."
+        className={`${landingStyles['landing-section']} ${landingStyles['services']}`}
+      >
+        <div className={landingStyles['service-grid']}>
+          {services.map(([label, title, copy]) => (
+            <Card
+              className={`${landingStyles['service-card']} glass-surface`}
+              data-tone={
+                label === 'RESPOND'
+                  ? 'violet'
+                  : label === 'SCHEDULE'
+                    ? 'mint'
+                    : 'blue'
+              }
+              key={label}
+            >
+              <GlassIcon
+                name={
+                  label === 'ORGANIZE'
+                    ? 'inbox'
+                    : label === 'RESPOND'
+                      ? 'send'
+                      : 'calendar'
+                }
+                tone={
+                  label === 'RESPOND'
+                    ? 'violet'
+                    : label === 'SCHEDULE'
+                      ? 'mint'
+                      : 'blue'
+                }
+              />
+              <p className="eyebrow">{label}</p>
+              <h3>{title}</h3>
+              <p>{copy}</p>
+              <div className={landingStyles['feature-example']}>
+                {label === 'ORGANIZE' ? (
+                  <><span>Project update <small>Important</small></span><span>Weekly digest <small>Newsletter</small></span><span>Order confirmation <small>Receipt</small></span></>
+                ) : label === 'RESPOND' ? (
+                  <><span className={landingStyles['example-label']}>Suggested reply</span><p>“Thanks, Alex. I’ll share an update before our check-in.”</p><span className={landingStyles['example-footer']}><Check aria-hidden="true" /> Ready for your review</span></>
+                ) : (
+                  <><span className={landingStyles['example-label']}>Friday catch-up</span><strong>10:00–10:30 AM</strong><span className={landingStyles['example-footer']}><Check aria-hidden="true" /> Calendar checked</span></>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
+        <Card className={`${landingStyles['closing']} glass-surface`}>
+          <h3>Make space for a better day.</h3>
+          <p>Your inbox can wait less. You can do more.</p>
+          <AuthCta demo={demoMode} className={landingStyles['light']} />
+        </Card>
+      </Section>
+      <SiteFooter />
+    </main>
   );
 }

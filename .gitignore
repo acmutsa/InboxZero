@@ -39,3 +39,24 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+#python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+#test
+test/
+tests/
+
+# Local VS Code settings
+.vscode/
+
+# Local Outlook tests
+/api/tests/test_outlook_*.py
+
+# AI 
+Claude.md
+INSTRUCTIONS.md
+CLAUDE.md
