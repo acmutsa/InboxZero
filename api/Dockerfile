@@ -1,4 +1,4 @@
-FROM python:3.15-rc-bookworm
+FROM python:3.14-slim-bookworm
 WORKDIR /app
 
 COPY requirements.txt .
@@ -6,7 +6,4 @@ RUN pip install -r requirements.txt
 COPY . .
 
 EXPOSE 8000
-CMD ["sleep", "infinity"]
-
-# -- production 
-# CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
