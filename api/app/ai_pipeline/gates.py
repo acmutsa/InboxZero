@@ -1,8 +1,10 @@
 from pydantic import ValidationError
 
 from app.ai_pipeline.settings import pipeline_settings
-from app.ai_pipeline.states import BinValidate,EmailState,DraftValidate
 
+from  app.ai_pipeline.types.bin_validate import BinValidate
+from  app.ai_pipeline.types.draft_validate import DraftValidate
+from  app.ai_pipeline.types.email_state import EmailState
 
 def extract_json(raw_output: str | None) -> str:
     text = (raw_output or "").strip()
@@ -32,9 +34,10 @@ def email_binning_gate(state: EmailState) -> dict:
             "attempts": state["attempts"] + 1,
         }
 
-    category = None
+    # Keep a category inherited from the thread (set in code_check); otherwise use the AI's pick.
+    category = state.get("category")
     user = state.get("user")
-    if state.get("categorize_skip_reason") is None and user is not None and user.categories:
+    if category is None and state.get("categorize_skip_reason") is None and user is not None and user.categories:
         category = user.find_category(result.category)
         if category is None:
             allowed = ", ".join(c.name for c in user.categories)
@@ -70,6 +73,13 @@ def route_after_bin_gate(state: EmailState) -> str:
     if state.get("error") is not None:
         return _retry_or_give_up(state)
     return "Categorize"
+
+
+def route_after_code_check(state: EmailState) -> str:
+    # A reply that inherited its thread's category goes straight to categorize, skipping the AI bin.
+    #if not state.get("skip_reason") and state.get("error") is None and state.get("category") is not None:
+        #return "Categorize"
+    return route_after_gate(state)
 
 
 def route_after_categorize(state: EmailState) -> str:

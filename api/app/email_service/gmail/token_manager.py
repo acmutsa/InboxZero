@@ -60,7 +60,7 @@ class GmailTokenManager:
             on_refresh=self._save_tokens,
         )
 
-    def _save_tokens(self) -> None:
+    def _save_tokens(self, credentials: Credentials | None = None) -> None:
         try:
             with SessionLocal() as db:
                 account = email_account_find_one_by_email_id_and_user_id(db, self._account_id, self._user_id)
