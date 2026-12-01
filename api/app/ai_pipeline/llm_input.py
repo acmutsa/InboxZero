@@ -1,6 +1,7 @@
 from app.ai_pipeline.settings import pipeline_settings
 from  app.ai_pipeline.types.email_state import EmailState
 import re 
+from email.utils import parseaddr
 
 def format_email_for_llm(state: EmailState) -> str:
     headers = state.get("headers") or {}
@@ -14,7 +15,7 @@ def format_email_for_llm(state: EmailState) -> str:
     previous = state.get("previous_message")
     if previous is not None:
         # Same wording as the prompt examples: "(sent by <name or user>)".
-        who = f"sent by {state['user'].display_name}" if previous.is_sent else f"from {previous.sender or '(unknown sender)'}"
+        who = f"sent by {state['user'].display_name}" if _is_from_user(previous, state['user'].email) else f"from {previous.sender or '(unknown sender)'}"
         text = truncate(strip_quoted_reply(previous.text or ""), pipeline_settings.previous_message_max_chars)
         lines += [
             "",
@@ -23,6 +24,11 @@ def format_email_for_llm(state: EmailState) -> str:
         ]
 
     return "\n".join(lines) + "\n"
+
+def _is_from_user(message, user_email: str) -> bool:
+    # Same rule as nodes._is_sent_by_me (not imported: nodes imports this module).
+    # Gmail marks sent mail with a SENT label; Outlook has no such label, so also match the sender.
+    return "SENT" in message.labels or parseaddr(message.sender or "")[1].lower() == user_email.lower()
 
 # Lines that mark where a reply's quoted history begins. strip_quoted_reply cuts
 # the text at the earliest match, so only what the sender wrote reaches the LLM.

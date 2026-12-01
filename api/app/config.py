@@ -60,6 +60,8 @@ class Config(BaseSettings):
     OUTLOOK_STATE_EXPIRE_SECONDS: int = 600
     OUTLOOK_TIMEOUT_SECONDS: Annotated[float, Field(gt=0)] = 30
     OUTLOOK_NOTIFICATION_URL: str | None = None
+    OUTLOOK_PUBSUB_AUDIENCE: HttpUrlStr = "https://levitate-deferral-rectified.ngrok-free.dev/webhooks/outlook"
+
     #api
     ENVIRONMENT: str = "development"
     CORS: list[HttpUrl] = ["http://localhost:3000"]

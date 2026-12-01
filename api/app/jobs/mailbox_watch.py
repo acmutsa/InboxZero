@@ -98,7 +98,7 @@ def start_outlook_subscription(account_id: str) -> None:
         if subscription is None:
             # Graph calls the notification URL to validate it before this returns.
             subscription = outlook.post_subscription(SubscriptionCreateRequest(
-                notificationUrl=config.OUTLOOK_NOTIFICATION_URL,
+                notificationUrl=config.OUTLOOK_PUBSUB_AUDIENCE,
                 clientState=outlook_pubsub_token.encode(account.id),
             ))
 

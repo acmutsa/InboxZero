@@ -5,6 +5,7 @@ from datetime import datetime
 from redis import Redis
 from rq import Queue
 from rq import Retry
+from rq.registry import ScheduledJobRegistry
 from app.config import config
 
 JOB_TIMEOUT_SECONDS = 30
@@ -43,8 +44,17 @@ def enqueue_outlook_subscription(queue: Queue, account_id: uuid.UUID, at: dateti
     return _enqueue_mailbox_watch(queue, OUTLOOK_SUBSCRIPTION_JOB, "outlook-subscription", account_id, at)
 
 def _enqueue_mailbox_watch(queue: Queue, job_name: str, prefix: str, account_id: uuid.UUID, at: datetime | None) -> str:
+    # Run now, or schedule the renewal for `at`. Each account keeps at most one pending
+    # renewal: scheduling one removes any other already scheduled for that account (e.g.
+    # from an earlier manual start), so re-running a start never leaves two chains.
     if at is None:
         return queue.enqueue(job_name, str(account_id), job_timeout=JOB_TIMEOUT_SECONDS, retry=JOB_RETRY).id
 
-    job_id = f"{prefix}-{account_id}-{int(at.timestamp())}"
+    account_prefix = f"{prefix}-{account_id}-"
+    job_id = f"{account_prefix}{int(at.timestamp())}"
+    registry = ScheduledJobRegistry(queue=queue)
+    for scheduled_id in registry.get_job_ids():
+        if scheduled_id.startswith(account_prefix) and scheduled_id != job_id:
+            registry.remove(scheduled_id, delete_job=True)
+
     return queue.enqueue_at(at, job_name, str(account_id), job_id=job_id, job_timeout=JOB_TIMEOUT_SECONDS, retry=JOB_RETRY).id
