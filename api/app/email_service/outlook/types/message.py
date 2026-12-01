@@ -11,6 +11,10 @@ class EmailAddress(BaseModel):
 class Recipient(BaseModel):
     emailAddress: EmailAddress
 
+    @property
+    def email_address(self) -> str:
+        return formataddr((self.emailAddress.name or "", self.emailAddress.address)) if self.emailAddress.address else ""
+
 class ItemBody(BaseModel):
     contentType: str
     content: str
@@ -40,8 +44,24 @@ class Message(BaseModel):
     hasAttachments: Optional[bool] = None
     receivedDateTime: Optional[datetime] = None
     sentDateTime: Optional[datetime] = None
-    internetMessageId: Optional[str] = None
     internetMessageHeaders: list[MessageHeader] = []
+
+    @property
+    def sender(self) -> str:
+        return self.from_user.email_address if self.from_user else ""
+
+    @property
+    def cc(self) -> Optional[str]:
+        return self._join_recipients(self.ccRecipients)
+
+    @property
+    def bcc(self) -> Optional[str]:
+        return self._join_recipients(self.bccRecipients)
+
+    @staticmethod
+    def _join_recipients(recipients: list[Recipient]) -> Optional[str]:
+        addresses = [recipient.email_address for recipient in recipients if recipient.emailAddress.address]
+        return ", ".join(addresses) or None
 
     @property
     def text(self) -> Optional[str]:
@@ -54,14 +74,13 @@ class Message(BaseModel):
 
     def to_email(self) -> EmailMessage:
         return EmailMessage(
-            id=self.internetMessageId,
-            sender=self.from_user,
-            cc=self.ccRecipients,
-            bcc=self.bccRecipients,
+            id=self.id,
+            sender=self.sender,
+            cc=self.cc,
+            bcc=self.bcc,
             subject=self.subject,
-            labels=self.parentFolderId,
+            labels=[self.parentFolderId] if self.parentFolderId else [],
             text=self.text,
             received_at=self.receivedDateTime,
-            thread_id=self.conversationId,
+            thread_id=self.conversationId or self.id,
         )
-        

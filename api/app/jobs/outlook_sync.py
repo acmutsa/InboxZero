@@ -1,8 +1,6 @@
 import logging
 import uuid
 
-from email.utils import formataddr
-
 from redis.exceptions import RedisError
 
 from app.db.schema import EmailServiceProvider
@@ -56,7 +54,7 @@ def _save_new_email(account_id: uuid.UUID, message_id: str) -> uuid.UUID | None:
             db,
             email_account_id=account.id,
             provider_message_id=message.id,
-            from_address=_sender(message),
+            from_address=message.sender,
             subject=message.subject,
             body=message.text,
         )
@@ -74,9 +72,3 @@ def _get_message_or_none(outlook: OutlookService, message_id: str) -> Message | 
             return None
         raise
 
-
-def _sender(message: Message) -> str:
-    if message.from_user is None or not message.from_user.emailAddress.address:
-        return ""
-    sender = message.from_user.emailAddress
-    return formataddr((sender.name or "", sender.address))
