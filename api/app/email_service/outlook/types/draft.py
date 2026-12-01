@@ -36,7 +36,10 @@ class DraftCreateRequest(BaseModel):
         if request.references:
             mime["References"] = " ".join(request.references)
             
-        mime.set_content(request.body, subtype="html" if request.is_html else "plain")
+        # 8bit: send the body as plain UTF-8. The default picks quoted-printable for
+        # non-ASCII or long lines, and Graph's createReply leaves that encoding
+        # undecoded, so drafts showed "=" line breaks and "=E2=80=99" codes.
+        mime.set_content(request.body, subtype="html" if request.is_html else "plain", cte="8bit")
 
         return DraftCreateRequest(
             id=request.reply_to_id, mime=base64.b64encode(mime.as_bytes()).decode("ascii")

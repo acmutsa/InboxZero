@@ -20,7 +20,7 @@ def prompt_values(user: UserContext) -> dict[str, str]:
     first_name = user.first_name
 
     if first_name:
-        sign_off_rule = f"- Sign off with {first_name} on its own line"
+        sign_off_rule = f"- Sign off with Best Regards,{first_name} on its own line"
         sign_off = first_name
         sign_off_placeholder = ""
     else:
