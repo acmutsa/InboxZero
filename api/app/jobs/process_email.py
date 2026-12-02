@@ -101,7 +101,7 @@ def _save_draft(
                 body=draft.body,
             ),
         )
-        saved.provider_draft_id = provider_draft_id
+        saved.provider_draft_id = gmail_draft.id
         db.commit()
 
     logger.info(
