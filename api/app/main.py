@@ -33,6 +33,7 @@ from app.repositories.draft import draft_update
 from app.repositories.draft import drafts_find_all_by_user
 from app.repositories.email import emails_find_all_by_user
 from app.repositories.email_account import email_account_disconnect
+from app.jobs.mailbox_watch import stop_mailbox_watch
 from app.repositories.email_account import email_account_find_one_by_email_id_and_user_id
 from app.repositories.email_account import email_accounts_find_all_by_user
 from app.repositories.stats import email_counts_by_category
@@ -249,6 +250,7 @@ def disconnect_email_account_endpoint(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Gmail account not found.",
             )
 
+        stop_mailbox_watch(account)
         email_account_disconnect(db, account)
         db.commit()
 

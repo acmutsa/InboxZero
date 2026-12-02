@@ -11,6 +11,8 @@ from fastapi import status
 from oauthlib.oauth2.rfc6749.errors import OAuth2Error
 from oauthlib.oauth2.rfc6749.errors import InvalidGrantError
 
+from redis.exceptions import RedisError
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -28,6 +30,9 @@ from app.db.session import get_db
 
 from app.email_service.gmail.oauth import GoogleOAuth
 from app.email_service.gmail.types.error import MissingScopesError
+
+from app.queue.redis import enqueue_gmail_watch
+from app.queue.redis import sync_queue
 
 from app.repositories.email_account import create_email_account
 from app.repositories.email_account import email_account_find_one_by_email_and_user_id
@@ -142,6 +147,12 @@ def callback(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to save Gmail. Please try again later.",
         )
 
+    try:
+        enqueue_gmail_watch(sync_queue, account.id)
+    except RedisError:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to add Gmail Watch to the queue. Please try again later.",
+        )
     return {
         "email": email, 
         "connected": True

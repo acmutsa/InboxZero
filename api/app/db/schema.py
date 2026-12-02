@@ -71,6 +71,8 @@ class EmailAccount(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     gmail_history_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     gmail_watch_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outlook_subscription_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    outlook_subscription_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped[User] = relationship(back_populates="email_accounts")
     token: Mapped[EmailAccountToken | None] = relationship(back_populates="email_account", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
