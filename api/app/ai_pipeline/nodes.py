@@ -96,11 +96,7 @@ def handle_failure(state: EmailState):
     logger.info(f"Failed at: {state['error']}")
     return {}
 
-def is_no_reply(header_from: str) -> bool:
-    _, email = parseaddr(header_from)         
-    local_part = email.split("@")[0].lower()   
-    normalized = re.sub(r"[^a-z0-9]", "", local_part)
-    return any(word in normalized for word in list(NO_REPLY_KEYWORDS))
+
 
 
 
@@ -172,22 +168,13 @@ def skip_reason(
 
     if sender == my_email.lower():
         return "sent by me"
-    if is_no_reply(h.get("from", "")) or is_no_reply(h.get("reply-to", "")):
-        return "no-reply sender"
-    if h.get("auto-submitted", "no").lower() != "no":
-        return "auto-submitted"
-    if any(k in h for k in ("x-autoreply", "x-autorespond", "x-auto-response-suppress")):
-        return "auto-responder"
     if h.get("return-path", "").strip() == "<>":
         return "bounce"
     if subject.startswith(AUTO_SUBJECTS):
         return "auto-reply subject"
-    if h.get("precedence", "").lower() in ("bulk", "list", "junk"):
-        return "bulk mail"
-    if "list-unsubscribe" in h or "list-id" in h:
-        return "mailing list"
     if any(f in h.get("authentication-results", "").lower()
            for f in ("spf=fail", "dkim=fail", "dmarc=fail")):
         return "failed authentication"
     return thread_skip_reason(thread, message, my_email)
 
+    
